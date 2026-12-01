@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lesson (iframe content)</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 14px 16px 24px; background: #fff8e1; color: #222; }
+    h1 { font-size: 1.1rem; margin: 8px 0 10px; }
+    .origin { font: 11px monospace; background: #f1e3a3; padding: 3px 8px; border-radius: 4px; display: inline-block; }
+    .quiz { margin-top: 16px; padding: 12px; background: #fff; border: 1px solid #e6d9a3; border-radius: 8px; }
+    .quiz button, .done { font: inherit; display: block; width: 100%; text-align: left; margin: 6px 0 0; padding: 7px 10px; border: 1px solid #c9b86a; background: #fffdf2; border-radius: 6px; cursor: pointer; }
+    .quiz button:hover, .done:hover { background: #fff1b8; }
+    .quiz button.right { background: #c9f1d4; border-color: #5cae77; }
+    .quiz button.wrong { background: #ffd2d2; border-color: #d46a6a; }
+    .done { text-align: center; margin-top: 14px; font-weight: 600; background: #ffe58a; }
+    .done[disabled] { opacity: 0.6; cursor: default; }
+  </style>
+</head>
+<body>
+  <div class="origin" id="origin"></div>
+  <h1 id="title">Loading…</h1>
+  <div id="content"></div>
+  <div class="quiz" id="quiz" hidden></div>
+  <button class="done" id="done" hidden>Complete module</button>
+
+  <script>
+    // The only origin we trust to talk to us (and the only one we talk to).
+    const PARENT_ORIGIN = 'http://localhost:3000';
+    const lessonId = Number(new URLSearchParams(location.search).get('id') ?? '1');
+    document.getElementById('origin').textContent = 'I am running at ' + location.origin;
+
+    // The iframe's ONLY way to report progress: postMessage to the shell.
+    // It cannot call /api/events itself (that route does not exist on this origin).
+    function emit(type, payload) {
+      if (window.parent === window) return; // opened directly, not framed
+      window.parent.postMessage({ type: 'academy.event', event: { type, lessonId, payload: payload ?? null } }, PARENT_ORIGIN);
+    }
+
+    // ---- IndexedDB (scoped to THIS page's origin) ----
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('demo', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('kv');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function dbGet(key) {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const req = db.transaction('kv').objectStore('kv').get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function dbPut(key, value) {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(value, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    // ---- Load lesson from the "database" ----
+    async function loadLesson() {
+      const res = await fetch('/api/lesson?id=' + encodeURIComponent(lessonId));
+      const lesson = await res.json();
+      document.getElementById('title').textContent = lesson.title ?? 'Not found';
+      const box = document.getElementById('content');
+      for (const text of lesson.paragraphs ?? []) {
+        const p = document.createElement('p');
+        p.textContent = text;
+        box.appendChild(p);
+      }
+      if (lesson.quiz) renderQuiz(lesson.quiz);
+      document.getElementById('done').hidden = false;
+      emit('lesson.started');
+    }
+
+    function renderQuiz(quiz) {
+      const el = document.getElementById('quiz');
+      el.hidden = false;
+      const q = document.createElement('div');
+      q.innerHTML = '<b></b>';
+      q.firstChild.textContent = quiz.question;
+      el.appendChild(q);
+      let answered = false;
+      quiz.options.forEach((opt, i) => {
+        const b = document.createElement('button');
+        b.textContent = opt;
+        b.addEventListener('click', () => {
+          if (answered) return;
+          answered = true;
+          const correct = i === quiz.answerIndex;
+          b.classList.add(correct ? 'right' : 'wrong');
+          emit('quiz.answered', { correct });
+        });
+        el.appendChild(b);
+      });
+    }
+
+    let reportedScroll = false;
+    window.addEventListener('scroll', () => {
+      const atEnd = window.innerHeight + window.scrollY >= document.body.scrollHeight - 24;
+      if (atEnd && !reportedScroll) { reportedScroll = true; emit('lesson.progress', { percent: 100 }); }
+    });
+
+    document.getElementById('done').addEventListener('click', (e) => {
+      e.target.disabled = true;
+      e.target.textContent = 'Module complete ✓';
+      emit('lesson.completed');
+    });
+
+    loadLesson();
+    (async () => {
+      await dbPut('lessonVisits', ((await dbGet('lessonVisits')) ?? 0) + 1);
+      await dbPut('writtenBy', 'lesson page @ ' + location.origin);
+    })();
+
+    // ---- Cooperative request/response channel used by the "Iframe lab" ----
+    window.addEventListener('message', async (event) => {
+      if (event.origin !== PARENT_ORIGIN) return; // ignore strangers
+      const { type, requestId } = event.data ?? {};
+      const reply = (payload) => event.source.postMessage({ requestId, from: location.origin, ...payload }, event.origin);
+      if (type === 'getText') {
+        reply({ type: 'text', text: document.body.innerText });
+      } else if (type === 'readDb') {
+        reply({
+          type: 'db',
+          writtenBy: (await dbGet('writtenBy')) ?? null,
+          lessonVisits: (await dbGet('lessonVisits')) ?? 0,
+          note: (await dbGet('parentNote')) ?? null,
+        });
+      }
+    });
+  </script>
+</body>
+</html>

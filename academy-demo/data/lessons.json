@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "title": "Module 1: Station Approach and Docking",
+    "paragraphs": [
+      "Every docking begins long before the final approach. Confirm your relative velocity with the station's traffic controller while still 5 km out.",
+      "Match the station's rotation before closing the last 200 meters. A mismatch here is the most common cause of hard-dock incidents.",
+      "Use the lateral thrusters sparingly. Small, patient corrections beat large ones every time."
+    ],
+    "quiz": {
+      "question": "When should you match the station's rotation?",
+      "options": ["Before the last 200 meters", "After contact", "Only in emergencies"],
+      "answerIndex": 0
+    }
+  },
+  {
+    "id": 2,
+    "title": "Module 2: Delta-v Budgeting for Transfer Orbits",
+    "paragraphs": [
+      "Delta-v is your trip's real currency. Every burn spends from a fixed budget, and fuel is only the way you carry it.",
+      "Plan the transfer with a reserve of at least 10 percent. Unplanned corrections eat reserves quickly.",
+      "A longer, slower transfer usually costs less delta-v but more life support. Know your trade."
+    ],
+    "quiz": {
+      "question": "What should a transfer plan always include?",
+      "options": ["A delta-v reserve", "Maximum thrust", "No course corrections"],
+      "answerIndex": 0
+    }
+  },
+  {
+    "id": 3,
+    "title": "Module 3: Loss of Cabin Pressure",
+    "paragraphs": [
+      "Pressure loss is a time-critical emergency. Don your mask first, then secure passengers, then diagnose.",
+      "Isolate the affected compartment by closing bulkhead doors before attempting any repair.",
+      "Announce the emergency to the traffic controller early. Help is only useful if it knows you need it."
+    ],
+    "quiz": {
+      "question": "What is the first action when cabin pressure drops?",
+      "options": ["Don your own mask", "Diagnose the leak", "Call the passengers"],
+      "answerIndex": 0
+    }
+  }
+]
